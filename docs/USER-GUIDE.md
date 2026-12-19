@@ -237,7 +237,11 @@ on Windows.
 - Intersect multiplies the plates' coverage, which is exact away from places where two edges
   cross inside one pixel, and very close there.
 - Four plates. No plate can take a mask image.
-- No Arena presets, no browser demo.
+- No Arena presets.
+- **There is a browser demo** at [radial-demo.stoatworks-labs.com](https://radial-demo.stoatworks-labs.com/).
+  It is a port to a web page, not the plugin: the aperture shader runs unedited in WebGL2,
+  and the conversions and the plate clock are rewritten in JavaScript. Slots is a dropdown
+  there, and the source is premultiplied by the page for the browser's canvas.
 
 ## About
 

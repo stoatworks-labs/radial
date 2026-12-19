@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Radial — browser demo | Stoatworks Labs</title>
+    <meta name="description" content="Try the Radial FFGL source and effect for Resolume in your browser: slotted plates (spokes, spirals, log spirals and rings) geared to one drive ring, so light passes only where their slots cross. The plugin's own aperture shader, ported to WebGL2, driven by a JavaScript port of its conversions and plate clock. A demo, not the plugin." />
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./vendor/kit.css" />
+    <link rel="canonical" href="https://radial-demo.stoatworks-labs.com/" />
+    <meta name="project-page" content="https://stoatworks-labs.com/software/radial/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Stoatworks Labs" />
+    <meta property="og:title" content="Radial — browser demo | Stoatworks Labs" />
+    <meta property="og:description" content="Try the Radial FFGL source and effect for Resolume in your browser: slotted plates (spokes, spirals, log spirals and rings) geared to one drive ring, so light passes only where their slots cross. The plugin's own aperture shader, ported to WebGL2, driven by a JavaScript port of its conversions and plate clock. A demo, not the plugin." />
+    <meta property="og:url" content="https://radial-demo.stoatworks-labs.com/" />
+    <meta property="og:image" content="https://stoatworks-labs.com/thumbs/radial.png" />
+    <meta property="og:image:width" content="1280" />
+    <meta property="og:image:height" content="720" />
+    <meta property="og:image:alt" content="Radial" />
+    <meta name="twitter:card" content="summary_large_image" />
+  </head>
+  <body>
+    <main id="demo">
+      <noscript>
+        <h1>Radial</h1>
+        <p>Slotted plates turning over a light, for Resolume. Up to four plates (spokes, spiral cams, log spirals and rings), each geared to one drive ring, so light passes only where their slots cross and the windows slide, spin and bloom as the plates turn, like the slots of a camera's aperture ring. SW Radial is a source; SW Radial Over keys your clip through the same aperture.</p>
+        <p>This demo runs the plugin's shader and a port of its plate clock in your browser, so it needs JavaScript and WebGL2.</p>
+        <ul>
+          <li><a href="https://stoatworks-labs.com/software/radial/">Project page and downloads</a></li>
+          <li><a href="https://stoatworks-labs.com/software/radial/guide/">User guide</a></li>
+          <li><a href="https://github.com/stoatworks-labs/radial">Source on GitHub</a></li>
+        </ul>
+      </noscript>
+    </main>
+
+    <script type="module" src="./plugin.js"></script>
+    <script
+      src="./vendor/support-footer.js"
+      defer
+      data-app="Radial"
+      data-repo="https://github.com/stoatworks-labs/radial"
+      data-note="A browser demo of the plugin's shader over a port of its CPU half. Nothing you load here leaves your machine."
+    ></script>
+  </body>
+</html>

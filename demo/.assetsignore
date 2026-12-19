@@ -1,0 +1,3 @@
+# Not part of the page: tools/ holds check_shaders.py, the repo-side check that
+# the demo's shader copy still matches the plugin's.
+tools/

@@ -99,8 +99,8 @@ Backdrop (how much of the clip shows behind the plates) and Mix.
 
 **v0.1.0, the first release (19 December 2026), and early days.** There is a
 [user guide](https://stoatworks-labs.com/software/radial/guide/) ([PDF](docs/USER-GUIDE.pdf))
-and a [project page](https://stoatworks-labs.com/software/radial/). No browser demo, no
-video, no Arena presets.
+a [project page](https://stoatworks-labs.com/software/radial/) and a
+[browser demo](https://radial-demo.stoatworks-labs.com/) (below). No video, no Arena presets.
 
 It has **never been loaded into Resolume on a Mac**. `oxbow probe` reads the bundles as a host
 does (`SW Radial` / `RI01` / source, `SW Radial Over` / `RI02` / effect) and `oxbow
@@ -144,6 +144,20 @@ over the harness's output by the WCAG general-flash rule. At a fast Drive with f
 slots and a high Gear it can: one ring at Gear 4 and full Drive measured 8.5 flashes a
 second, two spokes at Gear 4 and full Drive 16.5. The guide says so too. Keep Drive slow, or
 the slots many and narrow, when the picture is large and bright.
+
+## Browser demo
+
+**<https://radial-demo.stoatworks-labs.com/>** — both plugins, their own controls and
+defaults. The aperture pass is the plugin's own GLSL, spliced unedited into
+`demo/shaders.js` (`demo/tools/check_shaders.py`, run by `tools/verify.sh`, fails on a
+changed character). The CPU half — the conversions, the plate clock and the light's colour
+— is a JavaScript port in `demo/plugin.js` that **nothing checks but a reader**. It was
+compared once with `rdtest` (2026-12-19, 960x540, the ring stopped and turned by hand,
+all four shapes in Exclusive with Bore, Softness, Plate Shade and a coloured light): every
+channel of every pixel within 1 of 255. The source writes straight alpha and the browser's
+canvas is premultiplied, so the page premultiplies after the plugin's pass with a pass of
+its own. Slots is a dropdown (1–48). The Over runs on the page's generated clips or a file
+of your own. It is a demo, not the plugin, and the page says what it does not reproduce.
 
 ## Build
 
