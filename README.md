@@ -1,0 +1,135 @@
+# radial
+
+> **AI-assisted project.** This codebase was created with [Claude](https://claude.com/claude-code)
+> (Anthropic), directed and reviewed by a human author. It has **never been
+> loaded into Resolume**. It has been loaded by [oxbow](https://github.com/stoatworks-labs/oxbow),
+> a real FFGL host that is not Resolume. Everything below is measured by an offline
+> harness that drives the real plugin classes in a headless GL context, on this Mac's
+> GPU at two rasters and again on Apple's software renderer. `rdtest --area` finds
+> every frame's open area within **1.2e-5** of the analytic integral at 1280x720.
+> `--crossing` puts each window where a spoke meets the cam to **0.01 px**, with the
+> lean the model predicts, in all eight octants. `rdtest --negative` reruns ten checks
+> against deliberately wrong models, and `tools/mutate.sh` changes one character of the
+> shipped shader and code six times. Every one is caught. A control sweep fails if any
+> of the 78 parameters does nothing.
+
+Slotted plates turning over a light, for Resolume Arena/Avenue, as two FFGL plugins:
+**SW Radial**, a source that draws the aperture as light on transparency, and **SW
+Radial Over**, an effect whose clip shows only through it.
+
+![Three apertures: twelve spokes under a twelve-slot cam, windows marching along each spoke; the same with a log-spiral cam and rings, in blue; spiral, rings and log spiral combined Exclusive, an orange moiré](docs/hero.png)
+
+<sub>Left: the source's defaults after two seconds. Middle: a log-spiral cam and a
+ring plate, blue. Right: three plates combined Exclusive. Rendered by the plugin's
+offline harness (`rdtest`), not captured from Resolume.</sub>
+
+## The one idea
+
+**Light passes only where every plate is open.** In snappiness's
+[iris lens](https://youtu.be/C0heNYbhG3s), a fixed plate of straight radial slots
+sits under a ring of curved cam slots. A window opens where a spoke crosses a cam
+slot, and turning the ring slides every window along its spoke at once.
+
+Radial stacks up to four such plates. Each one is a slot pattern on the disc:
+
+- **Spokes**: straight radial slots, the fixed plate;
+- **Spiral**: slots that wind by Twist turns from the hub to the rim, the cam;
+- **Log Spiral**: slots that wind by Twist turns every time the radius doubles;
+- **Rings**: concentric slots, which travel outward as the plate turns.
+
+Every plate turns at its own **Gear** times the **Drive**, so the plates slide past
+each other and the crossings move. Nothing is a picture of a lens: each slot edge is
+the solution of one equation, and every pixel is filtered to the exact area of slot
+it covers, so the edges stay clean at any slot count and any raster.
+
+## Controls
+
+**Aperture.** Size (the rim, as a fraction of half the short side; past 1 it leaves
+the frame), Bore (an open hole at the centre), Centre X and Y, Combine (Intersect:
+lit where every plate is open, the lens; Union: where any plate is; Exclusive: where
+an odd number are), Softness (up to 64 px of blur across every edge).
+
+**Drive.** Drive (the ring's speed, ±2 turns a second, slow near the middle of the
+knob), Drive Position (turns the whole mechanism by hand, for cues and scrubbing).
+
+**Plate 1 to 4.** Shape (Off, Spokes, Spiral, Log Spiral, Rings), Slots (1 to 48),
+Width (how much of each slot period is open), Twist (the spirals' wind, ±3 turns),
+Gear (the plate's ratio to the drive, ±4), Phase (a fixed rotation), Invert (slots
+become bars). Plates 1 and 2 are the video's lens; 3 and 4 start Off.
+
+**Look.** On the source: Light Hue, Light Saturation, Brightness, Plate Shade (draws
+the blocking metal, dim grey, instead of leaving it transparent). On the Over:
+Backdrop (how much of the clip shows behind the plates) and Mix.
+
+## Status
+
+**Unreleased, local only, built 19 December 2026.** No GitHub repo, no release, no
+project page, no guide, no browser demo.
+
+It has **never been loaded into Resolume**. `oxbow probe` reads the bundles as a host
+does (`SW Radial` / `RI01` / source, `SW Radial Over` / `RI02` / effect) and `oxbow
+selftest` renders 120 frames through each. Never built on Windows. No OpenFX port.
+Built and measured on macOS (Apple Silicon, M4 Max).
+
+What is measured, on this machine, at 1280x720 and 320x180 on the GPU and at 320x180 on
+Apple's software renderer:
+
+| | |
+| --- | --- |
+| Open area (5 plate set-ups) | 2e-6 to 1.2e-5 from the integral at 1280x720 (bound 0.016 to 0.03); at most 1.1e-4 at 320x180 |
+| Windows where spoke meets cam (15 cases, every octant) | radius within 0.01 px; lean matches π·w²/(3·T·ρ) rad; area within 0.2 px² of the model (bounds 20 to 36 px²) |
+| Rings | each ring's radius within 0.01 px |
+| Gear (g = 0.75, not whole) | after the ring turns 1/(n·g) the picture is back to within 1.6e-4 (bound 9.7e-4); after half that, slots and bars have swapped and add up to the plain disc within 1.5e-4 |
+| Resolume's millisecond clock | unit voted after 5 frames; every dt within 6.2e-11 s; after 10⁶ frames the plates are 1.1e-11 turn from gear × speed × t |
+| The Over | Mix 0 is the clip exactly (difference 0); Backdrop 1 is the clip exactly |
+| The source's alpha | straight: colour within 1.2e-7 of the light; alpha 0 outside the rim |
+| Resize, GL state | the plates' angles survive a resize exactly; the host's GL state comes back |
+| Cost (M4 Max) | 0.2 to 0.7 ms a frame from 720p to 4K, both plugins, 4 plates with Softness included |
+
+## Build
+
+C++17 + GLSL 4.10, CMake, FFGL 2.1 (SDK vendored as a submodule). macOS builds are
+universal (arm64 + x86_64).
+
+    git submodule update --init --recursive
+    cmake -B build -DCMAKE_BUILD_TYPE=Release
+    cmake --build build
+    cmake --install build          # both bundles into Resolume's Extra Effects
+
+## Building and testing
+
+The offline harness renders the real plugin classes headlessly:
+
+    ./build/rdtest --out /tmp/radial.png --frames 120   the source
+    ./build/rdtest --over --out /tmp/over.png           the effect, on a test card
+    ./build/rdtest --area         open area against the integral
+    ./build/rdtest --crossing     the windows where spoke and cam cross
+    ./build/rdtest --rings        ring radii as the plate turns
+    ./build/rdtest --gear         a fractional gear turns its plate g times the ring
+    ./build/rdtest --clock        Resolume's millisecond clock, in double
+    ./build/rdtest --over-check   Mix 0 and Backdrop 1 are the clip, not mirrored
+    ./build/rdtest --alpha        the source's straight alpha
+    ./build/rdtest --resize       the plates keep turning through a resize
+    ./build/rdtest --state        the GL state handed back
+    ./build/rdtest --clock-law --cues --names   (no GL)
+    ./build/rdtest --negative     every check above, against a wrong model
+    ./build/rdtest --offline      the no-GL subset and its negative controls
+    tools/mutate.sh               one character changed, a check must fail
+    python3 tools/sweep.py        no control is silently dead
+    ./build/rdtest --bench        720p through 4K, both plugins
+    tools/verify.sh               all of it, the software renderer too, in about two minutes
+
+Filming uses the fleet's frame format and cue sheets:
+
+    ./build/rdtest --pipe --frames 600 --size 1280x720 --script cues.txt \
+      | ffmpeg -f rawvideo -pix_fmt rgba -s 1280x720 -r 60 -i - radial.mp4
+
+<!-- attributions:start -->
+This project is built on other people's work — see [ATTRIBUTIONS.md](ATTRIBUTIONS.md).
+<!-- attributions:end -->
+
+## Licence
+
+MIT.
+
+The mechanism is from snappiness's video; nothing was taken from it but the idea.
