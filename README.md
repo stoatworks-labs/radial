@@ -63,12 +63,15 @@ Backdrop (how much of the clip shows behind the plates) and Mix.
 
 ## Status
 
-**Unreleased, local only, built 19 December 2026.** No GitHub repo, no release, no
-project page, no guide, no browser demo.
+**v0.1.0, the first release (19 December 2026), and early days.** There is a
+[user guide](https://stoatworks-labs.com/software/radial/guide/) ([PDF](docs/USER-GUIDE.pdf))
+and a [project page](https://stoatworks-labs.com/software/radial/). No browser demo, no
+video, no Arena presets.
 
 It has **never been loaded into Resolume**. `oxbow probe` reads the bundles as a host
 does (`SW Radial` / `RI01` / source, `SW Radial Over` / `RI02` / effect) and `oxbow
-selftest` renders 120 frames through each. Never built on Windows. No OpenFX port.
+selftest` renders 120 frames through each. On Windows, the release workflow builds the x64
+DLLs and the fleet's Arena gate runs them (below). No OpenFX port.
 Built and measured on macOS (Apple Silicon, M4 Max).
 
 What is measured, on this machine, at 1280x720 and 320x180 on the GPU and at 320x180 on
@@ -85,6 +88,14 @@ Apple's software renderer:
 | The source's alpha | straight: colour within 1.2e-7 of the light; alpha 0 outside the rim |
 | Resize, GL state | the plates' angles survive a resize exactly; the host's GL state comes back |
 | Cost (M4 Max) | 0.2 to 0.7 ms a frame from 720p to 4K, both plugins, 4 plates with Softness included |
+
+### Photosensitivity
+
+At its defaults Radial doesn't flash: 0 flashes a second in any third of the frame, measured
+over the harness's output by the WCAG general-flash rule. At a fast Drive with few, wide
+slots and a high Gear it can: one ring at Gear 4 and full Drive measured 8.5 flashes a
+second, two spokes at Gear 4 and full Drive 16.5. The guide says so too. Keep Drive slow, or
+the slots many and narrow, when the picture is large and bright.
 
 ## Build
 

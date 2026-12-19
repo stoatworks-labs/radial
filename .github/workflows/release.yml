@@ -1,8 +1,14 @@
 name: release
 
-# Build the Radial FFGL plugins (a source and an effect) for the two platforms Resolume runs on:
-#   - macOS   -> universal (arm64 + x86_64) "Radial.bundle" and "Radial Over.bundle"
+# Build the Radial FFGL plugin for the two platforms Resolume runs on:
+#   - macOS   -> universal (arm64 + x86_64) "Radial.bundle" (SW Radial, the
+#                source) and "Radial Over.bundle" (SW Radial Over, the effect)
 #   - Windows -> x64 "Radial.dll" and "Radial Over.dll" (GLEW static via vcpkg)
+#
+# Only meaningful once the repo is public at github.com/stoatworks-labs/radial:
+# public repos have unlimited Actions minutes. If this repo is ever pushed
+# PRIVATE, delete this file and ci.yml first -- private repos share one small
+# allowance, and the fleet rule is no workflows on private repos.
 # Trigger manually (Actions > release > Run workflow) or by pushing a v* tag;
 # a workflow_dispatch run builds both platforms and skips publication, which
 # is the cheap way to prove Windows still compiles.
@@ -23,17 +29,17 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # macos-14 and never macos-13: the Intel macOS runners are retired,
+          # macos-15 and never macos-13: the Intel macOS runners are retired,
           # so x86_64 is cross-compiled from Apple Silicon. CMakeLists.txt's
           # CMAKE_OSX_ARCHITECTURES does that on its own.
-          - { name: macos-universal, os: macos-14 }
-          - { name: windows-x86_64,  os: windows-latest }
+          - { name: macos-universal, os: macos-15 }
+          - { name: windows-x86_64,  os: windows-2022 }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           submodules: recursive
 
-      # Tools off: cwtest links against zlib and CGL and is a developer
+      # Tools off: rdtest links against zlib and CGL and is a developer
       # harness, not something that ships. Its checks run locally via
       # tools/verify.sh.
       - name: Configure (macOS)
@@ -70,21 +76,26 @@ jobs:
         run: |
           mkdir -p out
           if [ "${{ runner.os }}" = "macOS" ]; then
-            # Two bundles: the source and the Over effect. FFGL resolves one
-            # plugMain per binary, so they cannot share one.
+            # Two bundles, one per registration: FFGL resolves one plugMain
+            # per binary.
             for name in "Radial" "Radial Over"; do
               cp -R "build/$name.bundle" "out/$name.bundle"
               # Sanity-check each bundle really is universal and exports
               # plugMain. An arm64-only build logs as a success, and a bundle
-              # that exports nothing loads cleanly and reports no plugins.
+              # that exports nothing loads cleanly and reports that it
+              # contains no plugins.
               bin="out/$name.bundle/Contents/MacOS/$name"
               # Actions runs `shell: bash` as `bash -eo pipefail`, so
-              # `cmd | grep -q X` FAILS when grep FINDS its match (the writer
-              # takes SIGPIPE). Captured and matched with `case` instead.
+              # `cmd | grep -q X` FAILS when grep FINDS its match (SIGPIPE on
+              # the writer). Captured and matched with `case` instead.
               __archs=$( lipo -archs "$bin" )
               case "$__archs" in
-                *x86_64*arm64* | *arm64*x86_64*) ;;
-                *) echo "$name: expected x86_64 and arm64, got: $__archs"; exit 1 ;;
+                *x86_64*) ;;
+                *) echo "$name: expected x86_64, got: $__archs"; exit 1 ;;
+              esac
+              case "$__archs" in
+                *arm64*) ;;
+                *) echo "$name: expected arm64, got: $__archs"; exit 1 ;;
               esac
               __symbols=$( nm -gU "$bin" )
               case "$__symbols" in
@@ -117,14 +128,14 @@ jobs:
         run: |
           source scripts/release-lib.sh
           rl_init "Radial" radial "${{ steps.ver.outputs.version }}" \
-            com.stoatworks.radial "$GITHUB_WORKSPACE"
+            com.stoatworks.ffgl.radial "$GITHUB_WORKSPACE"
           cp README.md out/ 2>/dev/null || true
           rl_adhoc_sign "out/Radial.bundle"
           rl_adhoc_sign "out/Radial Over.bundle"
           rl_dmg "${{ matrix.name }}" out
 
       - name: Upload artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: radial-${{ matrix.name }}
           path: |
@@ -141,9 +152,9 @@ jobs:
     # folder but stays editable, because Resolume reads plugins from a path
     # the user chooses per edition.
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: artifacts
 
@@ -156,7 +167,7 @@ jobs:
           source scripts/release-lib.sh
           version="${GITHUB_REF_NAME#v}"
           case "$version" in [0-9]*) ;; *) version="0.0.0" ;; esac
-          rl_init "Radial" radial "$version" com.stoatworks.radial "$PWD/installers"
+          rl_init "Radial" radial "$version" com.stoatworks.ffgl.radial "$PWD/installers"
           zip="$(find artifacts -name "radial-windows-x86_64.zip" | head -1)"
           if [ -z "$zip" ]; then echo "no Windows artefact, nothing to do"; exit 0; fi
           stage="$RUNNER_TEMP/stage-win"
@@ -168,7 +179,7 @@ jobs:
           rl_nsis windows-x86_64 "$stage" --plain
           ls -l installers
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: radial-windows-installer
           path: installers/*
@@ -180,7 +191,7 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: artifacts
       - uses: softprops/action-gh-release@v2
