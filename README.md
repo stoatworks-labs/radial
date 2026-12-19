@@ -2,7 +2,9 @@
 
 > **AI-assisted project.** This codebase was created with [Claude](https://claude.com/claude-code)
 > (Anthropic), directed and reviewed by a human author. It has **never been
-> loaded into Resolume**. It has been loaded by [oxbow](https://github.com/stoatworks-labs/oxbow),
+> loaded into Resolume on a Mac**. On Windows, the v0.1.0 release's own DLLs pass the
+> fleet's Arena gate in Resolume Arena 7.27.1 on software rendering (15 checks, none
+> failed). On macOS it has been loaded by [oxbow](https://github.com/stoatworks-labs/oxbow),
 > a real FFGL host that is not Resolume. Everything below is measured by an offline
 > harness that drives the real plugin classes in a headless GL context, on this Mac's
 > GPU at two rasters and again on Apple's software renderer. `rdtest --area` finds
@@ -22,6 +24,38 @@ Radial Over**, an effect whose clip shows only through it.
 <sub>Left: the source's defaults after two seconds. Middle: a log-spiral cam and a
 ring plate, blue. Right: three plates combined Exclusive. Rendered by the plugin's
 offline harness (`rdtest`), not captured from Resolume.</sub>
+
+<!-- downloads:start -->
+
+## Download
+
+**[v0.1.0](https://github.com/stoatworks-labs/radial/releases/tag/v0.1.0)** — prebuilt for macOS and Windows. Pick your platform:
+
+<details>
+<summary><b>macOS</b> — Universal (Apple Silicon + Intel)</summary>
+
+| Build | Download | Size |
+| --- | --- | --- |
+| Universal (Apple Silicon + Intel) · .dmg disk image | [`radial-0.1.0-macos-universal.dmg`](https://github.com/stoatworks-labs/radial/releases/download/v0.1.0/radial-0.1.0-macos-universal.dmg) | 378 KB |
+| Universal (Apple Silicon + Intel) · .zip archive | [`radial-macos-universal.zip`](https://github.com/stoatworks-labs/radial/releases/latest/download/radial-macos-universal.zip) | 332 KB |
+
+</details>
+
+<details>
+<summary><b>Windows</b> — x64</summary>
+
+| Build | Download | Size |
+| --- | --- | --- |
+| x64 · .exe installer | [`radial-0.1.0-windows-x86_64-setup.exe`](https://github.com/stoatworks-labs/radial/releases/download/v0.1.0/radial-0.1.0-windows-x86_64-setup.exe) | 245 KB |
+| x64 · .zip archive | [`radial-windows-x86_64.zip`](https://github.com/stoatworks-labs/radial/releases/latest/download/radial-windows-x86_64.zip) | 219 KB |
+
+</details>
+
+All builds, checksums and release notes: [github.com/stoatworks-labs/radial/releases](https://github.com/stoatworks-labs/radial/releases).
+
+macOS builds are signed and notarised and open normally. The Windows builds are unsigned, so SmartScreen warns once.
+
+<!-- downloads:end -->
 
 ## The one idea
 
@@ -68,7 +102,7 @@ Backdrop (how much of the clip shows behind the plates) and Mix.
 and a [project page](https://stoatworks-labs.com/software/radial/). No browser demo, no
 video, no Arena presets.
 
-It has **never been loaded into Resolume**. `oxbow probe` reads the bundles as a host
+It has **never been loaded into Resolume on a Mac**. `oxbow probe` reads the bundles as a host
 does (`SW Radial` / `RI01` / source, `SW Radial Over` / `RI02` / effect) and `oxbow
 selftest` renders 120 frames through each. On Windows, the release workflow builds the x64
 DLLs and the fleet's Arena gate runs them (below). No OpenFX port.
@@ -88,6 +122,20 @@ Apple's software renderer:
 | The source's alpha | straight: colour within 1.2e-7 of the light; alpha 0 outside the rim |
 | Resize, GL state | the plates' angles survive a resize exactly; the host's GL state comes back |
 | Cost (M4 Max) | 0.2 to 0.7 ms a frame from 720p to 4K, both plugins, 4 plates with Softness included |
+
+### In Resolume Arena 7.27.1, on Windows (2026-12-19)
+
+The v0.1.0 release's own x64 DLLs (`radial-windows-x86_64.zip`, built by release.yml on
+windows-2022 with MSVC), through the fleet's Arena gate (plugin-bench's arenaprobe, on a
+Windows VM with Mesa llvmpipe software rendering): 15 checks passed, none failed, none
+skipped. Both plugins load and register as RI01 source and RI02 effect; all 45 and 43
+controls (44 with Arena's Opacity) arrive with the declared name, order, type, range and
+default, the names at the 16-character limit complete; both render. 39 of the source's
+controls and all 39 picture controls of the Over move the picture, judged with the ring
+stopped (Drive at the middle of its knob), the plates that start Off switched on, and
+Drive Position and Phase probed at 0.04 and 0.3 turn (0 and 1 are the same angle). The
+source's Drive reads inconclusive against its own motion, not dead. Arena's log stays
+clean and Arena survives the run. Nothing on a Windows GPU, and nothing was timed.
 
 ### Photosensitivity
 
