@@ -70,7 +70,9 @@ Read `AGENTS.md` before touching the plate fields, the coverage filter
 ## Not done yet
 - Never loaded into Resolume on macOS (oxbow probe + selftest only). On
   Windows: the fleet's Arena gate on the release's DLLs (see README's Status).
-  No OpenFX port, no video, no Arena-native presets. The browser demo is
+  No OpenFX port, no Arena-native presets. The video is
+  https://www.youtube.com/watch?v=rsxs7ehiHPQ (made in the backend's
+  `video/projects/radial/`). The browser demo is
   `demo/` (radial-demo.stoatworks-labs.com, a zone route, deployed by
   `deploy.yml`); `demo/shaders.js` is spliced by `demo/tools/check_shaders.py
   --write`, never typed; `demo/vendor/` comes from the backend's

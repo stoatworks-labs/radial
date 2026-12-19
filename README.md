@@ -57,6 +57,14 @@ macOS builds are signed and notarised and open normally. The Windows builds are 
 
 <!-- downloads:end -->
 
+## Video
+
+> **Photosensitivity warning:** at some settings these plugins can turn large areas of light
+> on and off fast enough to flash. Measured frame by frame, nothing in the video goes over
+> three flashes a second.
+
+[![Radial: slotted plates turning over a light, for Resolume](docs/video-thumb.png)](https://www.youtube.com/watch?v=rsxs7ehiHPQ)
+
 ## The one idea
 
 **Light passes only where every plate is open.** In snappiness's
@@ -100,7 +108,8 @@ Backdrop (how much of the clip shows behind the plates) and Mix.
 **v0.1.0, the first release (19 December 2026), and early days.** There is a
 [user guide](https://stoatworks-labs.com/software/radial/guide/) ([PDF](docs/USER-GUIDE.pdf))
 a [project page](https://stoatworks-labs.com/software/radial/) and a
-[browser demo](https://radial-demo.stoatworks-labs.com/) (below). No video, no Arena presets.
+[browser demo](https://radial-demo.stoatworks-labs.com/) (below), and a
+[video](https://www.youtube.com/watch?v=rsxs7ehiHPQ). No Arena presets.
 
 It has **never been loaded into Resolume on a Mac**. `oxbow probe` reads the bundles as a host
 does (`SW Radial` / `RI01` / source, `SW Radial Over` / `RI02` / effect) and `oxbow
