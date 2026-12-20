@@ -75,7 +75,8 @@ Read `AGENTS.md` before touching the plate fields, the coverage filter
 - `radial_core` is an OBJECT library: the registrations are file-scope
   constructors nothing references.
 - Public at `github.com/stoatworks-labs/radial`, registered with the fleet, released
-  v0.1.0 on 2026-12-19. Its shared checkout is `~/Projects/resolume/radial`.
+  v0.1.0 on 2026-12-19 and v0.2.0 (Rim, Slot Morph, continuous Count) on
+  2026-12-20. Its shared checkout is `~/Projects/resolume/radial`.
 
 ## Not done yet
 - Never loaded into Resolume on macOS (oxbow probe + selftest only). On
@@ -93,9 +94,8 @@ Read `AGENTS.md` before touching the plate fields, the coverage filter
   from a sibling); the user guide is `docs/USER-GUIDE.md` (the PDF and the site
   page are generated from it by the website's `build_guides.py`). The User guide
   button sits inside the About block, which is last: 47 and 45 parameters
-  (45 and 43 in v0.1.0). Rim, Slot Morph and the continuous Count are on
-  main, unreleased: v0.1.0 has none of them, and the browser demo (deployed
-  on every push to main) shows them already.
+  (45 and 43 in v0.1.0). Rim, Slot Morph and the continuous Count came
+  in v0.2.0; the browser demo deploys on every push to main.
 
 ## Diagnostics
 

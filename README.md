@@ -111,7 +111,7 @@ Backdrop (how much of the clip shows behind the plates) and Mix.
 
 ## Status
 
-**v0.1.0, the first release (19 December 2026), and early days.** There is a
+**v0.2.0 (20 December 2026), early days.** v0.2.0 adds Rim (Frame by default: the plates fill the picture) and Slot Morph with a continuous Count (radial#2, radial#3); v0.1.0 was the first release (19 December 2026). There is a
 [user guide](https://stoatworks-labs.com/software/radial/guide/) ([PDF](docs/USER-GUIDE.pdf))
 a [project page](https://stoatworks-labs.com/software/radial/) and a
 [browser demo](https://radial-demo.stoatworks-labs.com/) (below), and a

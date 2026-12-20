@@ -247,7 +247,7 @@ Assumed, never seen:
 
 ## Not done
 
-Released v0.1.0 on 2026-12-19 (public repo, registered with the fleet, user
+Released v0.1.0 on 2026-12-19 and v0.2.0 on 2026-12-20 (public repo, registered with the fleet, user
 guide, project page). Browser demo at radial-demo.stoatworks-labs.com
 (`demo/`, see CLAUDE.md); video rsxs7ehiHPQ on YouTube. Not done: Arena
 on macOS, an OpenFX port, Arena-native presets. `StoatworksAbout.h` and `ATTRIBUTIONS.md` are

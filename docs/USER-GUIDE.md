@@ -16,8 +16,8 @@ combine.
 *SW Radial at its defaults, two seconds in: the spokes plate and the spiral cam, from the
 offline harness, not captured from Resolume.*
 
-> **Before you rely on this:** it's at **v0.1.0**, the first release, and early days. It has
-> **never been loaded into Resolume on a Mac**. On Windows, the release's own x64 build is
+> **Before you rely on this:** it's at **v0.2.0**, the second release, and early days. It has
+> **never been loaded into Resolume on a Mac**. On Windows, v0.1.0's own x64 build was
 > run through the fleet's Arena gate in Arena 7.27.1 with software rendering.
 > Everything else is measured offline on an Apple Silicon Mac, by a harness that drives the
 > plugins' own classes in a headless GL context: the open area of the whole frame against
