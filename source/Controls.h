@@ -10,8 +10,9 @@
     Every ranged parameter the host sees is 0..1, because `SetParamInfo` clamps
     an `FF_TYPE_STANDARD` default into 0..1 before `SetParamRange` could widen
     it. The conversions live in Controls.cpp, one function per control. Option,
-    boolean and event parameters hold the element value itself; Slots is a real
-    integer (`FF_TYPE_INTEGER`).
+    boolean and event parameters hold the element value itself. A plate's slot
+    count (host name `Plate N Count`) is a STANDARD 0..1 over 1..48, so a host
+    can ramp it; Slot Morph says what a count between two whole numbers draws.
 
     Units: turns (one full revolution = 1), turns per second, slot periods, and
     radii as fractions of the aperture's radius R.
@@ -43,11 +44,13 @@ enum ParamId : unsigned int
 {
 	// -- Aperture ------------------------------------------------------------
 	PT_SIZE = 0,
+	PT_RIM,  ///< Disc: the plates end at the rim. Frame: they fill the raster.
 	PT_BORE,
 	PT_CENTRE_X,
 	PT_CENTRE_Y,
 	PT_COMBINE,
 	PT_SOFTNESS,
+	PT_MORPH,///< what a slot count between two whole numbers draws
 
 	// -- Drive ---------------------------------------------------------------
 	PT_DRIVE,
@@ -105,6 +108,23 @@ enum class Combine
 };
 const char* CombineName( Combine combine );
 
+enum class Rim
+{
+	Disc = 0,///< the plates are a disc of radius R: nothing outside the rim
+	Frame,   ///< no rim: the plates run on to every edge of the raster
+	Count
+};
+const char* RimName( Rim rim );
+
+enum class Morph
+{
+	Step = 0,///< the count is rounded to a whole number: v0.1.0's picture
+	Grow,    ///< the slots spread evenly and the next one grows in at the seam
+	Blend,   ///< a cross-fade between the two whole counts either side
+	Count
+};
+const char* MorphName( Morph morph );
+
 constexpr int kMinSlots = 1, kMaxSlots = 48;
 
 //---------------------------------------------------------------------------
@@ -138,8 +158,9 @@ double GearFromParam( float v );
 float ParamFromGear( double ratio );
 /// A plate's fixed rotation, 0..1 turns.
 double PhaseFromParam( float v );
-/// Slots as a whole number, from the integer parameter.
-int SlotsFromParam( float v );
+/// A plate's slot count, 1 to 48, continuous (Step rounds it, in Radial.cpp).
+double SlotsFromParam( float v );
+float ParamFromSlots( double slots );
 
 int OptionIndex( float value, int count );
 

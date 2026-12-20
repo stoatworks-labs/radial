@@ -35,8 +35,9 @@
  * the way to the canvas. The Over is premultiplied in and out already, and
  * goes through the same present pass with its multiply turned off.
  *
- * **Slots is a dropdown.** FF_TYPE_INTEGER 1–48 in the plugin; the kit has no
- * integer control, so it is an option whose element i is i + 1 slots, all 48.
+ * **Count is a slider**, 1 to 48, as in the plugin (a STANDARD 0..1 after
+ * v0.1.0, which had an integer Slots, so a host can ramp it); Slot Morph says what a count between two
+ * whole numbers draws, and at Step it is rounded, as v0.1.0's whole count was.
  *
  * **Both plugins, one page.** One class with a flag in the plugin, each
  * declaring its own controls (`HostOrder()`); the Plugin dropdown is a new
@@ -92,7 +93,8 @@ const ParamFromTwist = (t) => inverseLinear(t, -3.0, 3.0);
 const GearFromParam = (v) => linear(v, -4.0, 4.0);
 const ParamFromGear = (g) => inverseLinear(g, -4.0, 4.0);
 const PhaseFromParam = (v) => clamp01(v);
-const SlotsFromParam = (v) => Math.min(kMaxSlots, Math.max(kMinSlots, lround(v)));
+const SlotsFromParam = (v) => linear(v, kMinSlots, kMaxSlots);
+const ParamFromSlots = (n) => inverseLinear(n, kMinSlots, kMaxSlots);
 const OptionIndex = (value, count) => Math.min(count - 1, Math.max(0, lround(value)));
 
 function WrapTurns(turns) {
@@ -117,7 +119,8 @@ const kMaxFrameDelta = 1.0;
 
 const SHAPE_NAMES = ['Off', 'Spokes', 'Spiral', 'Log Spiral', 'Rings'];
 const COMBINE_NAMES = ['Intersect', 'Union', 'Exclusive'];
-const SLOT_NAMES = Array.from({ length: kMaxSlots }, (_, i) => String(i + 1));
+const RIM_NAMES = ['Disc', 'Frame'];
+const MORPH_NAMES = ['Step', 'Grow', 'Blend'];
 
 //===========================================================================
 // The constructor's defaults: the lens.
@@ -132,18 +135,20 @@ const PLATE_DEFAULTS = [
 
 const COMMON_DEFAULTS = {
   apertureSize: ParamFromSize(0.9),
+  rim: 1,
   bore: 0,
   centreX: 0.5,
   centreY: 0.5,
   combine: 0,
   softness: 0,
+  morph: 0,
   drive: ParamFromDrive(0.08),
   drivePosition: 0,
 };
 PLATE_DEFAULTS.forEach((p, i) => {
   const k = `p${i + 1}`;
   COMMON_DEFAULTS[`${k}shape`] = p.shape;
-  COMMON_DEFAULTS[`${k}slots`] = p.slots - 1; // the dropdown's element index
+  COMMON_DEFAULTS[`${k}slots`] = ParamFromSlots(p.slots);
   COMMON_DEFAULTS[`${k}width`] = ParamFromWidth(p.width);
   COMMON_DEFAULTS[`${k}twist`] = ParamFromTwist(p.twist);
   COMMON_DEFAULTS[`${k}gear`] = ParamFromGear(p.gear);
@@ -222,6 +227,7 @@ function createRenderer(gl, quad) {
       }
       const position = DrivePositionFromParam(host('drivePosition'));
 
+      const morph = OptionIndex(host('morph'), MORPH_NAMES.length);
       const shape = new Int32Array(PLATES);
       const invert = new Int32Array(PLATES);
       const slots = new Float32Array(PLATES);
@@ -232,7 +238,9 @@ function createRenderer(gl, quad) {
         const k = `p${i + 1}`;
         shape[i] = OptionIndex(host(`${k}shape`), SHAPE_NAMES.length);
         invert[i] = host(`${k}invert`) > 0.5 ? 1 : 0;
-        slots[i] = SlotsFromParam(host(`${k}slots`) + 1);
+        // Step is the whole count (std::round: every count here is positive).
+        const count = SlotsFromParam(host(`${k}slots`));
+        slots[i] = morph === 0 ? Math.round(count) : count;
         widths[i] = WidthFromParam(host(`${k}width`));
         twist[i] = TwistFromParam(host(`${k}twist`));
         angle[i] = WrapTurns(accumulated[i] + gears[i] * position + PhaseFromParam(host(`${k}phase`)));
@@ -266,6 +274,11 @@ function createRenderer(gl, quad) {
       aperture.set('BorePx', borePx);
       aperture.set('HalfPx', halfPx);
       aperture.setInt('CombineMode', OptionIndex(host('combine'), COMBINE_NAMES.length));
+      aperture.setInt('RimMode', OptionIndex(host('rim'), RIM_NAMES.length));
+      aperture.setInt('MorphMode', morph);
+      aperture.setInt('KeepRimForTest', 0);
+      aperture.setInt('GrowPopsForTest', 0);
+      aperture.setInt('BlendSwapForTest', 0);
       gl.uniform1iv(aperture.location('Shape[0]') ?? aperture.location('Shape'), shape);
       gl.uniform1iv(aperture.location('Invert[0]') ?? aperture.location('Invert'), invert);
       aperture.setArray('Slots', slots);
@@ -308,7 +321,9 @@ const bool = (id, name, group, hint, only) => ({ id, name, type: 'boolean', grou
 
 const PARAMS = [
   std('apertureSize', 'Size', 'Aperture', (v) => `${fmt(SizeFromParam(f32(v)), 2)} × half the short side`,
-    'The rim’s radius, 0.05 to 1.5 of half the picture’s short side. Past 1 the rim leaves the frame.'),
+    'The rim’s radius, 0.05 to 1.5 of half the picture’s short side. Past 1 the rim leaves the frame. With Rim at Frame the plates run on past it, and Size is their scale: how far the rings are apart, how tight a spiral winds.'),
+  opt('rim', 'Rim', RIM_NAMES, 'Aperture',
+    'Frame (the default): no rim, the plates fill the picture to every edge and corner. Disc: the plates are a disc of radius Size, as in v0.1.0.'),
   std('bore', 'Bore', 'Aperture', (v) => `${fmt(BoreFromParam(v), 2)} R`, 'An open hole through every plate at the centre, as a fraction of the rim.'),
   std('centreX', 'Centre X', 'Aperture', (v) => fmt(CentreFromParam(v), 2), 'The aperture’s centre, −1 to 1 of half the width.'),
   std('centreY', 'Centre Y', 'Aperture', (v) => fmt(CentreFromParam(v), 2), 'The aperture’s centre, −1 to 1 of half the height.'),
@@ -316,6 +331,8 @@ const PARAMS = [
     'Intersect: lit where every plate is open (the lens). Union: where any is. Exclusive: where an odd number are.'),
   std('softness', 'Softness', 'Aperture', (v) => `${fmt(SoftnessFromParam(f32(v)), 1)} px`,
     'Extra blur across every slot edge, 0 to 64 pixels, quadratically. At 0 an edge is exactly a pixel’s box filter.'),
+  opt('morph', 'Slot Morph', MORPH_NAMES, 'Aperture',
+    'What a Count between two whole numbers draws. Step: the nearest whole count (v0.1.0’s picture). Grow: the slots spread apart and the next one grows in from nothing at the plate’s seam. Blend: a cross-fade between the two whole counts. Rings have no seam, so under Grow they simply tighten.'),
 
   std('drive', 'Drive', 'Drive', (v) => { const t = DriveFromParam(f32(v)); return t === 0 ? 'stopped' : `${fmt(t, 3)} turns/s`; },
     'The ring’s speed: stopped at the middle, ±2 turns a second at the ends, quadratically so slow drives have room. Every plate turns at its Gear times this.'),
@@ -327,7 +344,8 @@ for (let i = 1; i <= PLATES; ++i) {
   PARAMS.push(
     opt(`p${i}shape`, `${g} Shape`, SHAPE_NAMES, g,
       'Off (not in the stack), Spokes (straight radial slots), Spiral (Archimedean cam slots), Log Spiral (equiangular slots) or Rings (concentric slots that travel outward as the plate turns).'),
-    opt(`p${i}slots`, `${g} Slots`, SLOT_NAMES, g, 'How many slots round the plate (or rings across it), 1 to 48. FF_TYPE_INTEGER in the plugin.'),
+    std(`p${i}slots`, `${g} Count`, g, (v) => { const n = SlotsFromParam(f32(v)); return `${fmt(n, 2)} slots`; },
+      'How many slots round the plate (or rings across it), 1 to 48. Ramp it with Slot Morph at Grow or Blend for a smooth change; at Step it snaps to the nearest whole count.'),
     std(`p${i}width`, `${g} Width`, g, (v) => `${fmt(100 * WidthFromParam(f32(v)), 0)}% open`, 'Each slot’s open share of its period, 2% to 98%.'),
     std(`p${i}twist`, `${g} Twist`, g, (v) => `${fmt(TwistFromParam(f32(v)), 2)} turns`,
       'A spiral’s twist, −3 to 3 turns: across the radius for Spiral, per doubling of the radius for Log Spiral. No effect on Spokes or Rings.'),
@@ -384,15 +402,15 @@ const mounted = mountDemo({
     'Three plates': { p2shape: 3, p2twist: twistTo(0.8), p3shape: 4, p3width: ParamFromWidth(0.7) },
     'Exclusive moiré': { p1shape: 0, p3shape: 4, p4shape: 2, combine: 2 },
     'Counter-gears': { p1gear: gear(-1), p2gear: gear(1) },
-    'Rings and spokes in Union': { combine: 1, p1shape: 4, p1slots: 7, p2shape: 1, p2slots: 5, p1width: ParamFromWidth(0.6), p2width: ParamFromWidth(0.6) },
+    'Rings and spokes in Union': { combine: 1, p1shape: 4, p1slots: ParamFromSlots(7), p2shape: 1, p2slots: ParamFromSlots(5), p1width: ParamFromWidth(0.6), p2width: ParamFromWidth(0.6) },
     'Shaded metal': { plateShade: 1, bore: 0.15, softness: 0.3 },
   },
 
   differences: [
     'The source is premultiplied by the page after the plugin’s pass. The plugin writes straight alpha, which is what Arena reads from a source; the browser’s canvas is premultiplied, so the plugin’s pass draws into an 8-bit buffer as it would into Resolume’s, and one pass of the page’s own multiplies colour by alpha on the way to the screen. Drawn without it, every closed part of the aperture would show as white light. The Over is premultiplied in and out and is shown as it comes.',
-    'The CPU half is a PORT, not the plugin’s code: the conversions (Size, Bore, Centre, Softness, Drive, Width, Twist, Gear, Phase), the plate clock (each plate’s own accumulated angle, wrapped every frame, in double as the plugin keeps it), the ring’s manual position through each gear, and the light’s colour. Only a reader checks it against Controls.cpp and Radial.cpp; the repository’s rdtest checks the C++ and has never heard of this page.',
+    'The CPU half is a PORT, not the plugin’s code: the conversions (Size, Bore, Centre, Softness, Drive, Count, Width, Twist, Gear, Phase), the plate clock (each plate’s own accumulated angle, wrapped every frame, in double as the plugin keeps it), the ring’s manual position through each gear, and the light’s colour. Only a reader checks it against Controls.cpp and Radial.cpp; the repository’s rdtest checks the C++ and has never heard of this page.',
     'The GPU half is not a port: the aperture pass is the plugin’s own GLSL, and demo/tools/check_shaders.py fails if a character of it drifts from source/Shaders.cpp.',
-    'Slots is FF_TYPE_INTEGER (1–48) in the plugin and a dropdown of all 48 here. The About block is not on the panel.',
+    'The About block is not on the panel.',
     'The clock is the page’s: seconds from frame deltas, capped at a tenth of a second a frame. The plugin’s vote on whether the host sends seconds or milliseconds is not ported. Restart is a clock jump, which the plugin takes as no time passing, so the plates stay where they were; switching the Plugin dropdown is a new instance and starts them again.',
     'Over: the clip is the kit’s generated one (or your own file), not Resolume’s demo footage.',
     'Photosensitivity: few wide slots on a high Gear at a fast Drive turn large areas of the picture on and off quickly enough to flash. At the defaults nothing flashes.',

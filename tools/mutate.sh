@@ -18,11 +18,13 @@ trap 'rm -rf "$WORK"' EXIT
 
 # file | the exact text | its one-character mutant | the check that must fail | what it is
 MUTANTS=(
-	"source/Shaders.cpp|f       = n * ( a - Angle[ i ] - Twist[ i ] * rho );|f       = n * ( a - Angle[ i ] + Twist[ i ] * rho );|--crossing|GLSL: the cam's twist reversed, - -> +"
+	"source/Shaders.cpp|g       = a - Angle[ i ] - Twist[ i ] * rho;|g       = a - Angle[ i ] + Twist[ i ] * rho;|--crossing|GLSL: the cam's twist reversed, - -> +"
 	"source/Shaders.cpp|return whole * w + min( g - whole, w );|return whole + w + min( g - whole, w );|--area|GLSL: the pulse train's integral counts periods, not open length, * -> +"
-	"source/Shaders.cpp|f    = n * rho - Angle[ i ];|f    = n * rho + Angle[ i ];|--rings|GLSL: the rings travel inward, - -> +"
+	"source/Shaders.cpp|n * g - Angle[ i ] : n * g;|n * g + Angle[ i ] : n * g;|--rings|GLSL: the rings travel inward, - -> +"
 	"source/Shaders.cpp|t = 0.25 - t;|t = 0.25 + t;|--crossing|GLSL: the angle's octant reflection broken, - -> +"
 	"source/Shaders.cpp|float k   = light + ( 1.0 - light ) * Backdrop;|float k   = light - ( 1.0 - light ) * Backdrop;|--over-check|GLSL: Backdrop takes the clip away, + -> -"
+	"source/Shaders.cpp|min( w, p ) : w * p;|min( w, p ) : w + p;|--morph|GLSL: Grow's last slot not scaled to its part-period, * -> +"
+	"source/Shaders.cpp|RimMode == 1 && KeepRimForTest|RimMode != 1 && KeepRimForTest|--rim|GLSL: Rim's Disc and Frame swapped, = -> !"
 	"source/Controls.h|accumulated[ i ] = WrapTurns( accumulated[ i ] + gear[ i ] * turnsPerSecond * dt );|accumulated[ i ] = WrapTurns( accumulated[ i ] - gear[ i ] * turnsPerSecond * dt );|--clock-law|C++: the plates turn backwards, + -> -"
 )
 

@@ -133,6 +133,21 @@ public:
 	{
 		premultiplyForTest = on;
 	}
+	/// --rim's negative control: Frame still cut off at the rim.
+	void SetKeepRimForTest( bool on )
+	{
+		keepRimForTest = on;
+	}
+	/// --morph's negative controls: under Grow the next slot appears at its
+	/// full width; under Blend the cross-fade's weights are swapped.
+	void SetGrowPopsForTest( bool on )
+	{
+		growPopsForTest = on;
+	}
+	void SetBlendSwapForTest( bool on )
+	{
+		blendSwapForTest = on;
+	}
 
 private:
 	void UpdateClock();
@@ -167,6 +182,9 @@ private:
 	bool resetOnResizeForTest = false;
 	bool mirrorForTest        = false;
 	bool premultiplyForTest   = false;
+	bool keepRimForTest       = false;
+	bool growPopsForTest      = false;
+	bool blendSwapForTest     = false;
 };
 
 } // namespace radial

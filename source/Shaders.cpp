@@ -81,6 +81,21 @@ void main()
 //   Rings       f = n rho - A               |grad f| = n / R
 // with rho = r / R. The two terms of a spiral's gradient are perpendicular
 // (one along the circle, one along the radius), so they add in quadrature.
+//
+// A count n between two whole numbers (Slot Morph):
+//   Step   n is whole (the CPU rounds it): the fields above.
+//   Grow   an angular plate takes its turn g (the bracket above, a - A - ...)
+//          to F = n fract( g + 1/(2n) ) - 1/2, which runs from -1/2 to
+//          n - 1/2 once round with its slot centres where n g is whole, as in
+//          Step; its seam, where it wraps, lies in a bar and turns with the
+//          plate. Its floor( n ) whole periods each hold a
+//          slot of duty w; the last period is p = n - floor( n ) of one, and
+//          holds a slot of duty w scaled to it, so the slot is born at zero
+//          width and is a whole one when n arrives at the next count. Every
+//          period is open on w of itself, so the plate is open on w of every
+//          circle at every n. The box filter is the exact integral of that
+//          train, periodic in n. Rings have no seam: n rho - A as it is.
+//   Blend  the coverage of floor( n ) and of floor( n ) + 1, mixed by p.
 //===========================================================================
 const char* const kApertureFragment = R"(
 uniform vec2 ViewOrigin;
@@ -89,6 +104,8 @@ uniform float RadiusPx;   //the rim
 uniform float BorePx;     //the open hole at the centre
 uniform float HalfPx;     //the filter's half-width: half a pixel, plus Softness
 uniform int CombineMode;  //0 Intersect, 1 Union, 2 Exclusive
+uniform int RimMode;      //0 Disc, 1 Frame (no rim)
+uniform int MorphMode;    //0 Step, 1 Grow, 2 Blend
 uniform int Shape[ 4 ];
 uniform float Slots[ 4 ];
 uniform float Width[ 4 ];
@@ -105,39 +122,102 @@ uniform vec3 MetalColour;
 uniform float PlateShade;
 uniform int MirrorForTest;      //--over-check's negative control
 uniform int PremultiplyForTest; //--alpha's negative control
+uniform int KeepRimForTest;     //--rim's negative control
+uniform int GrowPopsForTest;    //--morph's: the new slot at its full width
+uniform int BlendSwapForTest;   //--morph's: the cross-fade's weights swapped
 
 out vec4 FragColour;
 
-float plateCoverage( int i, float r, float a )
+//A plate's turn g and |grad g| per slot, for the angular shapes: the field
+//is n g and its gradient n gradPer. Rings answer rho and 1 / R.
+void plateTurn( int i, float r, float a, out float g, out float gradPer )
 {
-	float n       = Slots[ i ];
-	float rho     = r / RadiusPx;
-	float rr      = max( r, 1e-4 );
-	float across  = 1.0 / ( TAU * rr );
-	float f, grad;
+	float rho    = r / RadiusPx;
+	float rr     = max( r, 1e-4 );
+	float across = 1.0 / ( TAU * rr );
 	if( Shape[ i ] == 1 )
 	{
-		f    = n * ( a - Angle[ i ] );
-		grad = n * across;
+		g       = a - Angle[ i ];
+		gradPer = across;
 	}
 	else if( Shape[ i ] == 2 )
 	{
 		float k = Twist[ i ] / RadiusPx;
-		f       = n * ( a - Angle[ i ] - Twist[ i ] * rho );
-		grad    = n * sqrt( across * across + k * k );
+		g       = a - Angle[ i ] - Twist[ i ] * rho;
+		gradPer = sqrt( across * across + k * k );
 	}
 	else if( Shape[ i ] == 3 )
 	{
 		float k = Twist[ i ] / ( rr * LN2 );
-		f       = n * ( a - Angle[ i ] - Twist[ i ] * log2( max( rho, 1e-6 ) ) );
-		grad    = n * sqrt( across * across + k * k );
+		g       = a - Angle[ i ] - Twist[ i ] * log2( max( rho, 1e-6 ) );
+		gradPer = sqrt( across * across + k * k );
 	}
 	else
 	{
-		f    = n * rho - Angle[ i ];
-		grad = n / RadiusPx;
+		g       = rho;
+		gradPer = 1.0 / RadiusPx;
 	}
-	float c = slotCoverage( f, grad * HalfPx, Width[ i ] );
+}
+
+//The plate's coverage at a slot count n, as v0.1.0 drew it: whole n for the
+//angular shapes (Step and Blend give it one), any n for Rings.
+float countCoverage( int i, float n, float g, float gradPer )
+{
+	float f = Shape[ i ] == 4 ? n * g - Angle[ i ] : n * g;
+	return slotCoverage( f, n * gradPer * HalfPx, Width[ i ] );
+}
+
+//The open length of Grow's train from the start of period base to y, with
+//y = F + 1/2 measured from the train's start (and periodic in n): floor( n )
+//whole periods of duty w, then the last period, p of one, open on w of
+//itself (at its full width w, clipped, for GrowPopsForTest). The whole
+//periods between are counted as an integer first, so a box a thousandth of a
+//period wide does not difference two totals of n w in float.
+float growIntegral( float y, float n, float w, float base )
+{
+	float whole = floor( n );
+	float p     = n - whole;
+	float lastW = GrowPopsForTest == 1 ? min( w, p ) : w * p;
+	float laps  = floor( y / n );
+	float yl    = y - laps * n;
+	if( yl < whole )
+	{
+		float k = floor( yl );
+		return ( laps * whole + k - base ) * w + laps * lastW + clamp( yl - k - 0.5 * ( 1.0 - w ), 0.0, w );
+	}
+	return ( laps * whole + whole - base ) * w + laps * lastW + clamp( yl - whole - 0.5 * ( p - lastW ), 0.0, lastW );
+}
+
+float growCoverage( float g, float n, float halfWidth, float w )
+{
+	//Slot centres where n g is whole, as in Step; the seam half a period on,
+	//in the middle of a bar.
+	float y = n * fract( g + 0.5 / n );
+	if( halfWidth > 64.0 )
+		return w;
+	float h    = max( halfWidth, 1e-4 );
+	float base = floor( y );
+	return ( growIntegral( y + h, n, w, base ) - growIntegral( y - h, n, w, base ) ) / ( 2.0 * h );
+}
+
+float plateCoverage( int i, float r, float a )
+{
+	float n = Slots[ i ];
+	float g, gradPer;
+	plateTurn( i, r, a, g, gradPer );
+	float c;
+	if( MorphMode == 1 && Shape[ i ] != 4 )
+		c = growCoverage( g, n, n * gradPer * HalfPx, Width[ i ] );
+	else if( MorphMode == 2 )
+	{
+		float low  = floor( n );
+		float p    = n - low;
+		float cLow = countCoverage( i, low, g, gradPer );
+		float cUp  = p > 0.0 ? countCoverage( i, low + 1.0, g, gradPer ) : cLow;
+		c          = BlendSwapForTest == 1 ? mix( cUp, cLow, p ) : mix( cLow, cUp, p );
+	}
+	else
+		c = countCoverage( i, n, g, gradPer );
 	return Invert[ i ] == 1 ? 1.0 - c : c;
 }
 
@@ -170,7 +250,8 @@ void main()
 	//edges of a disc, filtered across the same box as the slots.
 	float bore  = clamp( ( BorePx - r ) / ( 2.0 * HalfPx ) + 0.5, 0.0, 1.0 );
 	open        = 1.0 - ( 1.0 - open ) * ( 1.0 - bore );
-	float disc  = clamp( ( RadiusPx - r ) / ( 2.0 * HalfPx ) + 0.5, 0.0, 1.0 );
+	float disc  = RimMode == 1 && KeepRimForTest == 0 ? 1.0
+	            : clamp( ( RadiusPx - r ) / ( 2.0 * HalfPx ) + 0.5, 0.0, 1.0 );
 	float light = open * disc;
 
 	if( IsEffect == 1 )

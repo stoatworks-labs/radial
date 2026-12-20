@@ -87,17 +87,19 @@ RadialPlugin::RadialPlugin( bool effect ) :
 		{ Shape::Off, 7, 0.4, -1.0, -0.5, 0.0 },
 	};
 	params[ PT_SIZE ]           = ParamFromSize( 0.9 );
+	params[ PT_RIM ]            = static_cast< float >( Rim::Frame );
 	params[ PT_BORE ]           = 0.0f;
 	params[ PT_CENTRE_X ]       = 0.5f;
 	params[ PT_CENTRE_Y ]       = 0.5f;
 	params[ PT_COMBINE ]        = static_cast< float >( Combine::Intersect );
 	params[ PT_SOFTNESS ]       = 0.0f;
+	params[ PT_MORPH ]          = static_cast< float >( Morph::Step );
 	params[ PT_DRIVE ]          = ParamFromDrive( 0.08 );
 	params[ PT_DRIVE_POSITION ] = 0.0f;
 	for( int i = 0; i < kPlates; ++i )
 	{
 		params[ PlateParam( i, PL_SHAPE ) ]  = static_cast< float >( plates[ i ].shape );
-		params[ PlateParam( i, PL_SLOTS ) ]  = static_cast< float >( plates[ i ].slots );
+		params[ PlateParam( i, PL_SLOTS ) ]  = ParamFromSlots( plates[ i ].slots );
 		params[ PlateParam( i, PL_WIDTH ) ]  = ParamFromWidth( plates[ i ].width );
 		params[ PlateParam( i, PL_TWIST ) ]  = ParamFromTwist( plates[ i ].twist );
 		params[ PlateParam( i, PL_GEAR ) ]   = ParamFromGear( plates[ i ].gear );
@@ -133,12 +135,21 @@ RadialPlugin::RadialPlugin( bool effect ) :
 				SetParamElementInfo( host, static_cast< unsigned int >( i ), ShapeName( static_cast< Shape >( i ) ),
 				                     static_cast< float >( i ) );
 		}
-		else if( field == PL_SLOTS )
+		else if( id == PT_RIM )
 		{
-			//Only FF_TYPE_STANDARD has its default clamped into 0..1, so an
-			//integer is declared with its real default and range.
-			SetParamInfo( host, name, FF_TYPE_INTEGER, params[ id ] );
-			SetParamRange( host, static_cast< float >( kMinSlots ), static_cast< float >( kMaxSlots ) );
+			const int count = static_cast< int >( Rim::Count );
+			SetOptionParamInfo( host, name, static_cast< unsigned int >( count ), params[ id ] );
+			for( int i = 0; i < count; ++i )
+				SetParamElementInfo( host, static_cast< unsigned int >( i ), RimName( static_cast< Rim >( i ) ),
+				                     static_cast< float >( i ) );
+		}
+		else if( id == PT_MORPH )
+		{
+			const int count = static_cast< int >( Morph::Count );
+			SetOptionParamInfo( host, name, static_cast< unsigned int >( count ), params[ id ] );
+			for( int i = 0; i < count; ++i )
+				SetParamElementInfo( host, static_cast< unsigned int >( i ), MorphName( static_cast< Morph >( i ) ),
+				                     static_cast< float >( i ) );
 		}
 		else if( field == PL_INVERT )
 			SetParamInfo( host, name, FF_TYPE_BOOLEAN, params[ id ] > 0.5f );
@@ -287,13 +298,17 @@ FFResult RadialPlugin::ProcessOpenGL( ProcessOpenGLStruct* pgl )
 	plateClock.Advance( gears, DriveFromParam( params[ PT_DRIVE ] ), dt );
 	const double position = DrivePositionFromParam( params[ PT_DRIVE_POSITION ] );
 
+	const int morph = OptionIndex( params[ PT_MORPH ], static_cast< int >( Morph::Count ) );
 	int shape[ kPlates ], invert[ kPlates ];
 	float slots[ kPlates ], widths[ kPlates ], twist[ kPlates ], angle[ kPlates ];
 	for( int i = 0; i < kPlates; ++i )
 	{
 		shape[ i ]  = OptionIndex( params[ PlateParam( i, PL_SHAPE ) ], static_cast< int >( Shape::Count ) );
 		invert[ i ] = params[ PlateParam( i, PL_INVERT ) ] > 0.5f ? 1 : 0;
-		slots[ i ]  = static_cast< float >( SlotsFromParam( params[ PlateParam( i, PL_SLOTS ) ] ) );
+		//Step is v0.1.0's whole count. Grow and Blend take the count as it is;
+		//a whole number draws the same picture in all three.
+		const double count = SlotsFromParam( params[ PlateParam( i, PL_SLOTS ) ] );
+		slots[ i ]         = static_cast< float >( morph == static_cast< int >( Morph::Step ) ? std::round( count ) : count );
 		widths[ i ] = static_cast< float >( WidthFromParam( params[ PlateParam( i, PL_WIDTH ) ] ) * widthScaleForTest );
 		twist[ i ]  = static_cast< float >( TwistFromParam( params[ PlateParam( i, PL_TWIST ) ] ) * ( twistFlipForTest ? -1.0 : 1.0 ) );
 		angles[ i ] = WrapTurns( plateClock.Accumulated( i ) + gears[ i ] * position
@@ -331,6 +346,11 @@ FFResult RadialPlugin::ProcessOpenGL( ProcessOpenGLStruct* pgl )
 	apertureShader.Set( "BorePx", static_cast< float >( borePx ) );
 	apertureShader.Set( "HalfPx", static_cast< float >( halfPx ) );
 	apertureShader.Set( "CombineMode", OptionIndex( params[ PT_COMBINE ], static_cast< int >( Combine::Count ) ) );
+	apertureShader.Set( "RimMode", OptionIndex( params[ PT_RIM ], static_cast< int >( Rim::Count ) ) );
+	apertureShader.Set( "MorphMode", morph );
+	apertureShader.Set( "KeepRimForTest", keepRimForTest ? 1 : 0 );
+	apertureShader.Set( "GrowPopsForTest", growPopsForTest ? 1 : 0 );
+	apertureShader.Set( "BlendSwapForTest", blendSwapForTest ? 1 : 0 );
 	glUniform1iv( location( apertureShader, "Shape" ), kPlates, shape );
 	glUniform1fv( location( apertureShader, "Slots" ), kPlates, slots );
 	glUniform1fv( location( apertureShader, "Width" ), kPlates, widths );

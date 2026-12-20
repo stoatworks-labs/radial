@@ -174,7 +174,7 @@ check_bundle "$BUILD/Radial Over.bundle" "Radial Over" "com.stoatworks.ffgl.radi
 step "Checks (this Mac's GPU, 1280x720 and 320x180)"
 #---------------------------------------------------------------------------
 # Every claim the README makes, in the order the README makes them.
-CHECKS="area crossing rings gear clock over-check alpha resize state"
+CHECKS="area crossing rings gear rim morph clock over-check alpha resize state"
 for check in $CHECKS clock-law cues names; do
 	if out=$( "$RDTEST" --$check 2>&1 ); then
 		printf '   ok   rdtest --%s: %s\n' "$check" "$( printf '%s\n' "$out" | grep -c '^  ok' ) checks"

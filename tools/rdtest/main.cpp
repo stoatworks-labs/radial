@@ -515,6 +515,8 @@ void quiet( Rig& rig )
 	rig.Set( PT_SOFTNESS, 0.0f );
 	rig.Set( PT_BORE, 0.0f );
 	rig.Set( PT_COMBINE, static_cast< float >( Combine::Intersect ) );
+	rig.Set( PT_RIM, static_cast< float >( Rim::Disc ) );
+	rig.Set( PT_MORPH, static_cast< float >( Morph::Step ) );
 	if( rig.plugin.IsEffect() )
 	{
 		rig.Set( PT_BACKDROP, 0.0f );
@@ -535,11 +537,11 @@ struct PlateTruth
 	double width, twist, gear;
 };
 
-PlateTruth plate( Rig& rig, int i, Shape shape, int slots, double width, double twist = 0.0, double gear = 0.0,
+PlateTruth plate( Rig& rig, int i, Shape shape, double slots, double width, double twist = 0.0, double gear = 0.0,
                   bool invert = false )
 {
 	rig.Set( PlateParam( i, PL_SHAPE ), static_cast< float >( shape ) );
-	rig.Set( PlateParam( i, PL_SLOTS ), static_cast< float >( slots ) );
+	rig.Set( PlateParam( i, PL_SLOTS ), ParamFromSlots( slots ) );
 	rig.Set( PlateParam( i, PL_WIDTH ), ParamFromWidth( width ) );
 	rig.Set( PlateParam( i, PL_TWIST ), ParamFromTwist( twist ) );
 	rig.Set( PlateParam( i, PL_GEAR ), ParamFromGear( gear ) );
@@ -624,6 +626,9 @@ struct Perturb
 	bool premultiplied = false;///< --alpha: the source written premultiplied
 	bool resizeResets  = false;///< --resize: the plates' angles reset on a resize
 	bool cuesRamp      = false;///< --cues: every control ramps between keys
+	bool keepRim       = false;///< --rim: Frame still cut off at the rim
+	bool growPops      = false;///< --morph: Grow's new slot at its full width
+	bool blendSwap     = false;///< --morph: Blend's weights swapped
 };
 
 using CheckFn = int ( * )( const Perturb& );
@@ -693,6 +698,180 @@ int runArea( const Perturb& perturb )
 			Check( std::fabs( open - expect ) <= bound,
 			       fmt( "%4dx%-4d %-38s open %.5f of the disc, expect %.5f (off %.1e, bound %.1e at R = %.0f px)", raster.w,
 			            raster.h, c.what, open, expect, std::fabs( open - expect ), bound, R ) );
+		}
+	}
+	return Verdict();
+}
+
+//===========================================================================
+// --rim: Frame takes the rim away and changes nothing else.
+//
+// With every plate Off the stack is all open, so Frame lights every pixel of
+// the raster, corners included, and Disc none past the rim. With plates in,
+// Frame and Disc are the same picture inside the rim (the rim's antialiased
+// band, R +- 2 px, left out), and outside it the plates carry on: an angular
+// plate of duty w is open on w of every whole circle, and the corners, though
+// not whole circles, are open on w to within 0.1 at 12 slots.
+//===========================================================================
+int runRim( const Perturb& perturb )
+{
+	std::printf( "\n=== rim: Frame fills the raster, and inside the rim it is Disc's picture\n" );
+	for( const Raster& raster : kRasters )
+	{
+		Rig rig;
+		if( !rig.Init( raster.w, raster.h ) )
+			return 1;
+		rig.plugin.SetKeepRimForTest( perturb.keepRim );
+		quiet( rig );
+		rig.Set( PT_RIM, static_cast< float >( Rim::Frame ) );
+		if( !rig.Render( 1 ) )
+			return 1;
+		Floats out    = rig.Output();
+		double lowest = 1.0;
+		for( size_t i = 3; i < out.size(); i += 4 )
+			lowest = std::min( lowest, static_cast< double >( out[ i ] ) );
+		Check( lowest >= 1.0 - 1e-6, fmt( "%4dx%-4d Frame, every plate Off: the dimmest pixel is %.6f, expect 1", raster.w,
+		                                  raster.h, lowest ) );
+
+		const PlateTruth truth = plate( rig, 0, Shape::Spokes, 12, 0.3 );
+		plate( rig, 1, Shape::Spiral, 9, 0.5, 1.2, 1.0 );
+		rig.Set( PT_DRIVE_POSITION, 0.13f );
+		rig.Set( PT_RIM, static_cast< float >( Rim::Frame ) );
+		rig.Render( 1 );
+		const Floats frameOut = rig.Output();
+		rig.Set( PT_RIM, static_cast< float >( Rim::Disc ) );
+		rig.Render( 1 );
+		const Floats discOut = rig.Output();
+		const double R = rig.plugin.RadiusPx(), cx = rig.plugin.CentreXPx(), cy = rig.plugin.CentreYPx();
+		double inside = 0.0, outsideDisc = 0.0;
+		for( int y = 0; y < raster.h; ++y )
+			for( int x = 0; x < raster.w; ++x )
+			{
+				const double r = std::hypot( x + 0.5 - cx, y + 0.5 - cy );
+				const size_t at = ( static_cast< size_t >( y ) * raster.w + x ) * 4 + 3;
+				if( r < R - 2.0 )
+					inside = std::max( inside, static_cast< double >( std::fabs( frameOut[ at ] - discOut[ at ] ) ) );
+				else if( r > R + 2.0 )
+					outsideDisc = std::max( outsideDisc, static_cast< double >( discOut[ at ] ) );
+			}
+		Check( inside <= 1e-6 && outsideDisc <= 1e-6,
+		       fmt( "%4dx%-4d two plates: Frame vs Disc inside the rim, worst pixel %.1e; Disc past the rim, brightest %.1e",
+		            raster.w, raster.h, inside, outsideDisc ) );
+
+		plate( rig, 1, Shape::Off, 9, 0.5 );
+		rig.Set( PT_RIM, static_cast< float >( Rim::Frame ) );
+		rig.Render( 1 );
+		const Floats spokes = rig.Output();
+		double sum = 0.0;
+		int count  = 0;
+		for( int y = 0; y < raster.h; ++y )
+			for( int x = 0; x < raster.w; ++x )
+				if( std::hypot( x + 0.5 - cx, y + 0.5 - cy ) > R + 2.0 )
+				{
+					sum += spokes[ ( static_cast< size_t >( y ) * raster.w + x ) * 4 + 3 ];
+					++count;
+				}
+		const double open = count ? sum / count : 0.0;
+		Check( count > 0 && std::fabs( open - truth.width ) <= 0.1,
+		       fmt( "%4dx%-4d Frame, Spokes 12 x 0.30: open %.4f of the raster past the rim (%d px), expect %.2f +- 0.1",
+		            raster.w, raster.h, open, count, truth.width ) );
+	}
+	return Verdict();
+}
+
+//===========================================================================
+// --morph: a count between two whole numbers.
+//
+//   - Step rounds: 11.7 and 12.3 draw 12's picture exactly.
+//   - Grow and Blend at a whole count draw Step's picture (Blend exactly; Grow
+//     through a different float path, to a few float ulps of the angle).
+//   - Both keep the plate's duty: every period of Grow's train is open on w
+//     of itself, the last, part-period one included, and Blend mixes two
+//     pictures each open on w. So --area's bound holds at any count.
+//   - Both are continuous: a hair past a whole count k, and a hair short of
+//     k + 1, each is that whole count's picture. Blend moves by the hair
+//     itself; Grow's slots move by at most d / k turns, 2 pi R d / k pixels
+//     at the rim, and a box filter a pixel wide moves by no more than its
+//     edges do, two to a slot.
+//===========================================================================
+int runMorph( const Perturb& perturb )
+{
+	std::printf( "\n=== morph: Step rounds, Grow and Blend keep the duty and arrive at each whole count\n" );
+	for( const Raster& raster : kRasters )
+	{
+		Rig rig;
+		if( !rig.Init( raster.w, raster.h ) )
+			return 1;
+		rig.plugin.SetGrowPopsForTest( perturb.growPops );
+		rig.plugin.SetBlendSwapForTest( perturb.blendSwap );
+		quiet( rig );
+		auto draw = [ & ]( Morph morph, Shape shape, double n, double w, double twist = 0.0 ) {
+			rig.Set( PT_MORPH, static_cast< float >( morph ) );
+			const PlateTruth truth = plate( rig, 0, shape, n, w, twist );
+			rig.Render( 1 );
+			return std::make_pair( rig.Output(), truth );
+		};
+		const Floats step12 = draw( Morph::Step, Shape::Spokes, 12, 0.3 ).first;
+		const double stepLow  = maxDifference( draw( Morph::Step, Shape::Spokes, 11.7, 0.3 ).first, step12, 3 );
+		const double stepHigh = maxDifference( draw( Morph::Step, Shape::Spokes, 12.3, 0.3 ).first, step12, 3 );
+		const double grow12   = maxDifference( draw( Morph::Grow, Shape::Spokes, 12, 0.3 ).first, step12, 3 );
+		const double blend12  = maxDifference( draw( Morph::Blend, Shape::Spokes, 12, 0.3 ).first, step12, 3 );
+		//Grow evaluates the same field by another float path. The angle is a
+		//float in turns, right to a few of its ulps (2^-24), and a box n / (4 pi r)
+		//periods wide turns a shift of the field into 2^-24 x 2 pi r of coverage
+		//per ulp at the rim: eight ulps, both paths', is the bound.
+		const double floatBound = 8.0 * std::ldexp( 1.0, -24 ) * 2.0 * M_PI * rig.plugin.RadiusPx();
+		Check( stepLow == 0.0 && stepHigh == 0.0 && grow12 <= floatBound && blend12 == 0.0,
+		       fmt( "%4dx%-4d whole counts: Step 11.7 / 12.3 vs 12 %.1e / %.1e; Grow 12 %.1e (bound %.1e); Blend 12 %.1e",
+		            raster.w, raster.h, stepLow, stepHigh, grow12, floatBound, blend12 ) );
+
+		//Duty, through --area's normalisation: the plain disc first.
+		quiet( rig );
+		rig.Render( 1 );
+		const double disc = sumChannel( rig.Output() );
+		const double R    = rig.plugin.RadiusPx();
+		struct DutyCase
+		{
+			Shape shape;
+			double n, w, twist;
+			const char* what;
+		};
+		const DutyCase duties[] = {
+			{ Shape::Spokes, 2.5, 0.30, 0.0, "Spokes 2.5 x 0.30" },
+			{ Shape::Spokes, 12.2, 0.30, 0.0, "Spokes 12.2 x 0.30" },
+			{ Shape::Spiral, 7.3, 0.45, 1.3, "Spiral 7.3 x 0.45, twist 1.3" },
+			{ Shape::LogSpiral, 4.6, 0.60, -0.8, "Log Spiral 4.6 x 0.60, twist -0.8" },
+			{ Shape::Rings, 6.4, 0.35, 0.0, "Rings 6.4 x 0.35" },
+		};
+		for( Morph morph : { Morph::Grow, Morph::Blend } )
+			for( const DutyCase& c : duties )
+			{
+				const auto [ out, truth ] = draw( morph, c.shape, c.n, c.w, c.twist );
+				const double open  = sumChannel( out ) / disc;
+				const double bound = 2.0 * std::ceil( c.n ) / ( M_PI * R ) + 2.0 / R;
+				Check( std::fabs( open - truth.width ) <= bound,
+				       fmt( "%4dx%-4d %-5s %-34s open %.5f of the disc, expect %.5f (off %.1e, bound %.1e)", raster.w,
+				            raster.h, MorphName( morph ), c.what, open, truth.width, std::fabs( open - truth.width ),
+				            bound ) );
+			}
+
+		//Continuity at each end of the step from 12 to 13.
+		const double hair = 1e-4;
+		for( Shape shape : { Shape::Spokes, Shape::Spiral, Shape::Rings } )
+		{
+			const double twist = shape == Shape::Spiral ? 0.9 : 0.0;
+			const Floats at12  = draw( Morph::Step, shape, 12, 0.3, twist ).first;
+			const Floats at13  = draw( Morph::Step, shape, 13, 0.3, twist ).first;
+			for( Morph morph : { Morph::Grow, Morph::Blend } )
+			{
+				const double past  = maxDifference( draw( morph, shape, 12 + hair, 0.3, twist ).first, at12, 3 );
+				const double short_ = maxDifference( draw( morph, shape, 13 - hair, 0.3, twist ).first, at13, 3 );
+				const double bound = morph == Morph::Blend ? 2.0 * hair + 1e-4
+				                                           : 2.0 * 2.0 * M_PI * R * hair / 12.0 * ( 1.0 + std::fabs( twist ) ) + 1e-3;
+				Check( past <= bound && short_ <= bound,
+				       fmt( "%4dx%-4d %-5s %-7s 12 + %.0e vs 12: %.1e; 13 - %.0e vs 13: %.1e (bound %.1e)", raster.w,
+				            raster.h, MorphName( morph ), ShapeName( shape ), hair, past, hair, short_, bound ) );
+			}
 		}
 	}
 	return Verdict();
@@ -1559,6 +1738,7 @@ const std::vector< CheckEntry >& checks()
 		{ "gear", runGear, false },   { "clock", runClock, false },       { "clock-law", runClockLaw, true },
 		{ "over", runOver, false },   { "alpha", runAlpha, false },       { "resize", runResize, false },
 		{ "cues", runCues, true },    { "names", runNames, true },        { "state", runState, false },
+		{ "rim", runRim, false },     { "morph", runMorph, false },
 	};
 	return list;
 }
@@ -1599,6 +1779,9 @@ int runNegative( bool offlineOnly = false )
 	add( "alpha", runAlpha, "the source written premultiplied", []( Perturb& p ) { p.premultiplied = true; } );
 	add( "resize", runResize, "the plates' angles reset on a resize", []( Perturb& p ) { p.resizeResets = true; } );
 	add( "cues", runCues, "every control ramps between keys", []( Perturb& p ) { p.cuesRamp = true; } );
+	add( "rim", runRim, "Frame still cut off at the rim", []( Perturb& p ) { p.keepRim = true; } );
+	add( "morph", runMorph, "Grow's new slot appears at its full width", []( Perturb& p ) { p.growPops = true; } );
+	add( "morph", runMorph, "Blend's cross-fade weights swapped", []( Perturb& p ) { p.blendSwap = true; } );
 
 	if( offlineOnly )
 		cases.erase( std::remove_if( cases.begin(), cases.end(), []( const Case& c ) { return !isOffline( c.name ); } ), cases.end() );

@@ -38,11 +38,14 @@ REPO = pathlib.Path(__file__).resolve().parent.parent
 # name -> (low setting, high setting, context settings, extra flags)
 SWEEP = {
     "Size": ("0.3", "0.9", [], []),
+    "Rim": ("0", "1", [], []),
     "Bore": ("0", "0.5", [], []),
     "Centre X": ("0.3", "0.7", [], []),
     "Centre Y": ("0.3", "0.7", [], []),
     "Combine": ("0", "2", [], []),
     "Softness": ("0", "0.6", [], []),
+    # Step against Grow at a count between two whole numbers (12.5).
+    "Slot Morph": ("0", "1", ["Plate 1 Count=0.2447", "Plate 1 Width=0.4"], []),
     "Drive": ("0.2", "0.8", [], []),
     # Not 0.5: half a turn is six whole periods of the default 12-slot cam,
     # and the picture comes back exactly where it was.
@@ -61,7 +64,7 @@ for plate in range(1, 5):
     twisted = [f"Plate {plate} Shape=2"]
     SWEEP.update({
         f"Plate {plate} Shape": ("1", "4", [], []),
-        f"Plate {plate} Slots": ("3", "24", on, []),
+        f"Plate {plate} Count": ("0.05", "0.5", on, []),
         f"Plate {plate} Width": ("0.2", "0.7", on, []),
         f"Plate {plate} Twist": ("0.3", "0.8", twisted, []),
         f"Plate {plate} Gear": ("0.3", "0.8", on, []),

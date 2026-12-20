@@ -46,7 +46,8 @@ Combine stacks the plates: Intersect (the lens), Union, or Exclusive.
 3. **One pass** (`Shaders.cpp`, `kApertureFragment`): for each pixel, the
    angle by A&S 4.4.49 (not `atan`), each plate's field and gradient, the
    slot's box-filtered coverage, the plates combined, the bore unioned in,
-   the rim's disc applied. Then the source writes the light (and Plate Shade's
+   the rim's disc applied (Rim at Disc; at Frame there is no disc and the
+   plates fill the raster). Then the source writes the light (and Plate Shade's
    metal) with straight alpha, and the Over scales the clip.
 
 ### The coverage
@@ -88,8 +89,38 @@ bit (`--over-check` finds a difference of exactly 0).
   edge crossings, and `--crossing` measures the windows' centroids and areas
   to within 0.2 px of the model anyway. A per-pixel polygon clip was not
   worth it.
-- **Slots is an integer parameter, 1..48.** A non-integer count would leave
-  a seam at a = 0.
+- **A plate's count is continuous, 1..48 (`Plate N Count`).** v0.1.0 had an
+  `FF_TYPE_INTEGER` `Plate N Slots`, and a host steps an integer on its
+  timeline, so ramping it jump-cut from n to n+1 (radial#3). Nobody has
+  measured whether Arena would hand an integer parameter fractional values,
+  so the count became a STANDARD 0..1 like every other control. It was
+  RENAMED, not retyped in place: Arena keys saved values by name, and a
+  saved 12 loaded into a 0..1 control would clamp to 1, which is 48 slots.
+  So a v0.1.0 composition opens at the default counts. Step (the default)
+  rounds on the CPU and draws v0.1.0's picture exactly.
+- **Slot Morph: a non-integer count leaves a seam at a = 0**, which is why
+  v0.1.0 kept the count whole. Grow puts the seam to work. An angular plate
+  takes its turn g to `y = n fract(g + 1/(2n))`, in [0, n): slot centres where
+  n g is whole (Step's), and the wrap half a period on, in a bar, turning with
+  the plate. floor(n) whole periods of duty w, then the last period, p =
+  n − floor(n) of one, holding a slot of duty w scaled to it: born at zero
+  width, whole when n arrives at the next count, and every period open on w
+  of itself, so the plate's duty never changes. The box filter is the exact
+  integral of that train (`growIntegral`), periodic in n, so the seam is
+  filtered like any other edge. Rings have no seam and take n as it is.
+  Blend mixes floor(n) and floor(n) + 1 by p. `--morph`.
+- **`growIntegral` counts whole periods as an integer first.** Differencing
+  two totals of n·w across a box a thousandth of a period wide (the rim at
+  12 slots) lost 2e-4 in float. What is left, Grow against Step at a whole
+  count (3e-4 at 1280x720), is the angle's own float precision: both paths
+  carry it, v0.1.0 included, and `--morph` bounds it by eight ulps of a turn
+  through the box.
+- **Rim, Frame by default (radial#2).** v0.1.0's aperture was a disc of
+  radius Size × half the short side, Size at most 1.5, and a 16:9 frame's
+  corners are 2.04 half-short-sides out: no setting reached them. Every
+  field is defined past the rim (spokes and spirals carry on, rings keep
+  counting), so Frame just drops the disc term. Size is then the plates'
+  scale. `--rim`; every other pixel check pins Rim to Disc in `quiet()`.
 - **Ids RI01 / RI02.** Checked free in the fleet: RA is radar, RD resodoom,
   RL relay.
 
@@ -149,16 +180,17 @@ ProcessOpenGL, so a check that read it before rendering divided by zero.
 
 ## A check that cannot fail is not a check
 
-`rdtest --negative` reruns 10 checks against deliberately wrong models: duty
-drawn at 80%, twist flipped, rings inward, gears rounded, a float host clock,
-a float accumulator, the clip mirrored, the source premultiplied, angles reset
-on resize, and cues ramping. Every one fails. The area negative is caught for
+`rdtest --negative` reruns the checks against 13 deliberately wrong models:
+duty drawn at 80%, twist flipped, rings inward, gears rounded, a float host
+clock, a float accumulator, the clip mirrored, the source premultiplied,
+angles reset on resize, cues ramping, Frame still cut at the rim, Grow's new
+slot born at full width, and Blend's weights swapped. Every one fails. The area negative is caught for
 every case at 1280x720 but only some at 320x180: the Koksma bound is loose at
 small rasters, and the 720p raster carries it.
 
 ### The recorded mutation
 
-`tools/mutate.sh` changes one character in each of six places, then requires
+`tools/mutate.sh` changes one character in each of eight places, then requires
 a named check to fail:
 
 | Mutant | Caught by |
@@ -169,8 +201,10 @@ a named check to fail:
 | Angle octant reflection, `-` → `+` | `--crossing` (only since the octant cases) |
 | Backdrop, `+` → `-` | `--over-check` |
 | PlateClock accumulation, `+` → `-` | `--clock-law` |
+| Grow's last slot not scaled to its part-period, `*` → `+` | `--morph` |
+| Rim's Disc and Frame swapped, `=` → `!` | `--rim` |
 
-6 of 6 caught.
+8 of 8 caught.
 
 ## Shape of the code
 
@@ -197,7 +231,10 @@ Verified, on this Mac (M4 Max), with numbers in README's Status:
 - Resolume's millisecond clock in double (`--clock`, `--clock-law`);
 - the Over's Mix 0 and Backdrop 1 (`--over-check`), the source's straight
   alpha (`--alpha`), resize (`--resize`), the GL state (`--state`);
-- 78 parameters alive across both plugins (`tools/sweep.py`).
+- Rim (`--rim`) and Slot Morph (`--morph`): Frame fills the raster and is
+  Disc inside the rim; Step rounds; Grow and Blend keep the duty at any count
+  and arrive at each whole count's picture;
+- 82 parameters alive across both plugins (`tools/sweep.py`).
 
 Assumed, never seen:
 

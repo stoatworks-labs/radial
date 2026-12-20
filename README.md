@@ -10,10 +10,10 @@
 > GPU at two rasters and again on Apple's software renderer. `rdtest --area` finds
 > every frame's open area within **1.2e-5** of the analytic integral at 1280x720.
 > `--crossing` puts each window where a spoke meets the cam to **0.01 px**, with the
-> lean the model predicts, in all eight octants. `rdtest --negative` reruns ten checks
-> against deliberately wrong models, and `tools/mutate.sh` changes one character of the
-> shipped shader and code six times. Every one is caught. A control sweep fails if any
-> of the 78 parameters does nothing.
+> lean the model predicts, in all eight octants. `rdtest --negative` reruns the checks
+> against thirteen deliberately wrong models, and `tools/mutate.sh` changes one character
+> of the shipped shader and code eight times. Every one is caught. A control sweep fails
+> if any of the 82 parameters does nothing.
 
 Slotted plates turning over a light, for Resolume Arena/Avenue, as two FFGL plugins:
 **SW Radial**, a source that draws the aperture as light on transparency, and **SW
@@ -87,14 +87,20 @@ it covers, so the edges stay clean at any slot count and any raster.
 ## Controls
 
 **Aperture.** Size (the rim, as a fraction of half the short side; past 1 it leaves
-the frame), Bore (an open hole at the centre), Centre X and Y, Combine (Intersect:
-lit where every plate is open, the lens; Union: where any plate is; Exclusive: where
-an odd number are), Softness (up to 64 px of blur across every edge).
+the frame; with Rim at Frame, the plates' scale), Rim (Frame, the default: the plates
+fill the picture to every corner; Disc: they stop at the rim, as in v0.1.0), Bore (an
+open hole at the centre), Centre X and Y, Combine (Intersect: lit where every plate is
+open, the lens; Union: where any plate is; Exclusive: where an odd number are),
+Softness (up to 64 px of blur across every edge), Slot Morph (what a Count between two
+whole numbers draws: Step, the nearest whole count; Grow, the next slot growing in at
+the plate's seam; Blend, a cross-fade of the two counts).
 
 **Drive.** Drive (the ring's speed, ±2 turns a second, slow near the middle of the
 knob), Drive Position (turns the whole mechanism by hand, for cues and scrubbing).
 
-**Plate 1 to 4.** Shape (Off, Spokes, Spiral, Log Spiral, Rings), Slots (1 to 48),
+**Plate 1 to 4.** Shape (Off, Spokes, Spiral, Log Spiral, Rings), Count (1 to 48, a
+slider that can be ramped; it was the whole-number Slots in v0.1.0, so a composition
+saved with v0.1.0 opens with the default counts),
 Width (how much of each slot period is open), Twist (the spirals' wind, ±3 turns),
 Gear (the plate's ratio to the drive, ±4), Phase (a fixed rotation), Invert (slots
 become bars). Plates 1 and 2 are the video's lens; 3 and 4 start Off.
@@ -123,6 +129,8 @@ Apple's software renderer:
 | | |
 | --- | --- |
 | Open area (5 plate set-ups) | 2e-6 to 1.2e-5 from the integral at 1280x720 (bound 0.016 to 0.03); at most 1.1e-4 at 320x180 |
+| Counts between whole numbers (`--morph`) | Step 11.7 and 12.3 are 12 exactly; Grow and Blend keep each plate's duty at 2.5, 4.6, 6.4, 7.3 and 12.2 slots (angular plates within 1.2e-5 at 1280x720, Rings under Grow within 9.6e-3, bound 0.02); 1e-4 past 12 and short of 13 each is that whole count's picture (Blend within 1e-4, Grow within 0.017, bound 0.035) |
+| Rim at Frame (`--rim`) | every pixel lit with every plate Off; inside the rim the same picture as Disc, bit for bit |
 | Windows where spoke meets cam (15 cases, every octant) | radius within 0.01 px; lean matches π·w²/(3·T·ρ) rad; area within 0.2 px² of the model (bounds 20 to 36 px²) |
 | Rings | each ring's radius within 0.01 px |
 | Gear (g = 0.75, not whole) | after the ring turns 1/(n·g) the picture is back to within 1.6e-4 (bound 9.7e-4); after half that, slots and bars have swapped and add up to the plain disc within 1.5e-4 |
@@ -165,7 +173,7 @@ compared once with `rdtest` (2026-12-19, 960x540, the ring stopped and turned by
 all four shapes in Exclusive with Bore, Softness, Plate Shade and a coloured light): every
 channel of every pixel within 1 of 255. The source writes straight alpha and the browser's
 canvas is premultiplied, so the page premultiplies after the plugin's pass with a pass of
-its own. Slots is a dropdown (1–48). The Over runs on the page's generated clips or a file
+its own. The Over runs on the page's generated clips or a file
 of your own. It is a demo, not the plugin, and the page says what it does not reproduce.
 
 ## Build
@@ -187,6 +195,8 @@ The offline harness renders the real plugin classes headlessly:
     ./build/rdtest --area         open area against the integral
     ./build/rdtest --crossing     the windows where spoke and cam cross
     ./build/rdtest --rings        ring radii as the plate turns
+    ./build/rdtest --rim          Frame fills the raster; inside the rim it is Disc
+    ./build/rdtest --morph        Step rounds; Grow and Blend keep the duty and are continuous
     ./build/rdtest --gear         a fractional gear turns its plate g times the ring
     ./build/rdtest --clock        Resolume's millisecond clock, in double
     ./build/rdtest --over-check   Mix 0 and Backdrop 1 are the clip, not mirrored

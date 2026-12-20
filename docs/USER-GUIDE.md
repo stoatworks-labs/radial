@@ -24,7 +24,7 @@ offline harness, not captured from Resolume.*
 > its exact integral, each window where a spoke meets the cam against a derived model to a
 > hundredth of a pixel, ring radii, fractional gears, Resolume's millisecond clock, the Over
 > at Mix 0 being the clip exactly, and every control of both plugins changing the picture.
-> Ten models that are wrong on purpose and six one-character changes to the shipped code are
+> Thirteen models that are wrong on purpose and eight one-character changes to the shipped code are
 > all caught. It hasn't been in front of a live camera, in Avenue, or through a whole show.
 > Try it on a spare layer before you put it in a show.
 >
@@ -83,7 +83,8 @@ to draw the metal instead.
 
 ## How the plates work
 
-A plate is a set of slots cut in a disc. Each plate has one **Shape**:
+A plate is a set of slots cut in a disc (or, with **Rim** at Frame, in a sheet that fills the
+picture). Each plate has one **Shape**:
 
 - **Spokes**: straight slots from the hub to the rim, like the fixed plate of the iris.
 - **Spiral**: slots that wind round by **Twist** turns between the hub and the rim, like the
@@ -109,7 +110,11 @@ open.*
 ## The Aperture group
 
 - **Size**: the rim, as a fraction of half the frame's short side. Past about two thirds
-  of the knob the rim leaves the frame.
+  of the knob the rim leaves the frame. With Rim at Frame there is no rim to see, and Size
+  is the plates' scale: how far apart the rings are and how tightly a spiral winds.
+- **Rim**: **Frame** (the default) takes the rim away, so the plates run on to every edge
+  and corner of the picture, whatever its shape. **Disc** keeps them inside a disc of radius
+  Size, as v0.1.0 drew it; that's the one for a lens or a ring light.
 - **Bore**: an open hole at the centre, cut through every plate. Handy for a ring light.
 - **Centre X / Centre Y**: where the aperture sits.
 - **Combine**: how the plates stack. **Intersect** (light only where every plate is open:
@@ -117,6 +122,19 @@ open.*
   moiré of the plates).
 - **Softness**: blurs every edge, up to 64 pixels across. At 0 the edges are as sharp as the
   pixels allow, and never jagged.
+- **Slot Morph**: what a plate's **Count** draws between two whole numbers, for when you ramp
+  it on a timeline or an envelope:
+  - **Step** (the default): the nearest whole count, so 12.4 is 12 slots and the count jumps
+    as it passes 12.5. This is the v0.1.0 picture.
+  - **Grow**: the slots spread apart evenly and the next one grows in from nothing at one
+    place on the plate (its seam, which turns with the plate), reaching full width as the
+    count arrives at the next whole number. A real morph, but you can see where the new slot
+    is born. Rings have no seam, so they simply tighten.
+  - **Blend**: a cross-fade between the two whole counts either side. No seam anywhere, but
+    half-way it looks like a dissolve rather than a reshaping.
+
+  Whatever the mode, a whole count draws the same picture, and the plate stays open on the
+  same share of the picture all the way.
 
 ![Spiral, rings and log spiral combined Exclusive in orange: a chequered moiré that winds in towards the hub](looks/exclusive.png)
 
@@ -134,7 +152,10 @@ open.*
 Each plate has the same seven controls:
 
 - **Shape**: Off, Spokes, Spiral, Log Spiral or Rings.
-- **Slots**: how many slots, 1 to 48.
+- **Count**: how many slots, 1 to 48. It's a slider, so it can be ramped; **Slot Morph**
+  decides what happens between whole numbers. It was a whole-number control called Slots in
+  v0.1.0, and Resolume matches saved values by name, so a composition saved with v0.1.0
+  opens with every plate at its default count: set them again.
 - **Width**: how much of each slot period is open, from a hairline to nearly all of it.
 - **Twist**: the spirals' wind, ±3 turns. Spokes and Rings ignore it.
 - **Gear**: the plate's speed as a multiple of the Drive, ±4. 0 holds it still.
@@ -228,8 +249,11 @@ on Windows.
   never cross. Try Union to see each plate.
 - **A grey smudge in the centre**: that's the hub, where every slot meets; the plugin draws
   the average there rather than noise. A Bore covers it.
-- **The aperture is cut off**: Size is past about two thirds of its knob, or Centre is off-centre.
-- **The clip is gone outside the rim on the Over**: that's Backdrop 0. Raise it.
+- **The aperture is cut off**: Rim is at Disc and Size is past about two thirds of its knob, or
+  Centre is off-centre. Rim at Frame fills the picture.
+- **The count jumps when I ramp it**: Slot Morph is at Step. Set it to Grow or Blend.
+- **The clip is gone outside the rim on the Over**: that's Backdrop 0 with Rim at Disc. Raise
+  Backdrop, or set Rim to Frame.
 
 ## Known limits
 
@@ -240,8 +264,7 @@ on Windows.
 - No Arena presets.
 - **There is a browser demo** at [radial-demo.stoatworks-labs.com](https://radial-demo.stoatworks-labs.com/).
   It is a port to a web page, not the plugin: the aperture shader runs unedited in WebGL2,
-  and the conversions and the plate clock are rewritten in JavaScript. Slots is a dropdown
-  there, and the source is premultiplied by the page for the browser's canvas.
+  and the conversions and the plate clock are rewritten in JavaScript. The source is premultiplied by the page for the browser's canvas.
 
 ## About
 
@@ -259,6 +282,6 @@ browser.
 
 If something's wrong, shout at
 [github.com/stoatworks-labs/radial/issues](https://github.com/stoatworks-labs/radial/issues).
-A screenshot, which plugin, each plate's Shape, Slots and Gear, the Combine, and the log are
+A screenshot, which plugin, each plate's Shape, Count and Gear, the Rim, Slot Morph, the Combine, and the log are
 usually enough. The log is at `~/Library/Logs/radial/` on macOS and
 `%LOCALAPPDATA%\radial\logs\` on Windows.
