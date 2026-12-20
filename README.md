@@ -29,15 +29,15 @@ offline harness (`rdtest`), not captured from Resolume.</sub>
 
 ## Download
 
-**[v0.1.0](https://github.com/stoatworks-labs/radial/releases/tag/v0.1.0)** — prebuilt for macOS and Windows. Pick your platform:
+**[v0.2.0](https://github.com/stoatworks-labs/radial/releases/tag/v0.2.0)** — prebuilt for macOS and Windows. Pick your platform:
 
 <details>
 <summary><b>macOS</b> — Universal (Apple Silicon + Intel)</summary>
 
 | Build | Download | Size |
 | --- | --- | --- |
-| Universal (Apple Silicon + Intel) · .dmg disk image | [`radial-0.1.0-macos-universal.dmg`](https://github.com/stoatworks-labs/radial/releases/download/v0.1.0/radial-0.1.0-macos-universal.dmg) | 378 KB |
-| Universal (Apple Silicon + Intel) · .zip archive | [`radial-macos-universal.zip`](https://github.com/stoatworks-labs/radial/releases/latest/download/radial-macos-universal.zip) | 332 KB |
+| Universal (Apple Silicon + Intel) · .dmg disk image | [`radial-0.2.0-macos-universal.dmg`](https://github.com/stoatworks-labs/radial/releases/download/v0.2.0/radial-0.2.0-macos-universal.dmg) | 575 KB |
+| Universal (Apple Silicon + Intel) · .zip archive | [`radial-macos-universal.zip`](https://github.com/stoatworks-labs/radial/releases/latest/download/radial-macos-universal.zip) | 298 KB |
 
 </details>
 
@@ -46,8 +46,8 @@ offline harness (`rdtest`), not captured from Resolume.</sub>
 
 | Build | Download | Size |
 | --- | --- | --- |
-| x64 · .exe installer | [`radial-0.1.0-windows-x86_64-setup.exe`](https://github.com/stoatworks-labs/radial/releases/download/v0.1.0/radial-0.1.0-windows-x86_64-setup.exe) | 245 KB |
-| x64 · .zip archive | [`radial-windows-x86_64.zip`](https://github.com/stoatworks-labs/radial/releases/latest/download/radial-windows-x86_64.zip) | 219 KB |
+| x64 · .exe installer | [`radial-0.2.0-windows-x86_64-setup.exe`](https://github.com/stoatworks-labs/radial/releases/download/v0.2.0/radial-0.2.0-windows-x86_64-setup.exe) | 242 KB |
+| x64 · .zip archive | [`radial-windows-x86_64.zip`](https://github.com/stoatworks-labs/radial/releases/latest/download/radial-windows-x86_64.zip) | 215 KB |
 
 </details>
 
